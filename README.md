@@ -1,53 +1,89 @@
-# 🛡️ CyberWatch
+# CyberWatch
+
 ### Cloud-Native Security Monitoring Platform
 
-A cybersecurity monitoring application built with **Spring Boot, React, Docker, Kubernetes and Istio**.
+CyberWatch is a cybersecurity monitoring application built with **Spring Boot, React, Docker, Kubernetes and Istio**.
 
-CyberWatch allows users to record security events, detect failed login attempts and visualize security alerts through a web dashboard, while implementing cloud-native security mechanisms.
+The project demonstrates the design, deployment and security of a distributed application using microservices, REST APIs, persistent storage and container orchestration.
 
-## ✨ Features
+## Features
 
-- **Security Events** — Create and store security events.
-- **Threat Detection** — Automatically identify failed login attempts.
-- **Dashboard** — Visualize events and alerts through a React interface.
-- **Persistent Storage** — Store events in PostgreSQL.
-- **Cloud-Native Architecture** — Deploy independent microservices on Kubernetes.
-- **Secure Communication** — Encrypt inter-service communication using Istio and mTLS.
+- Security event creation and management.
+- Rule-based detection of failed login attempts.
+- Interactive monitoring dashboard.
+- Persistent PostgreSQL storage.
+- Kubernetes-based microservices deployment.
+- Secure inter-service communication with Istio and mTLS.
 
-## 🏗️ Architecture
+## Architecture
+
+### Application routing
+
+Traefik acts as the application's entry point and routes incoming HTTP requests to the appropriate component.
 
 ```mermaid
 flowchart TD
-    User["User / Browser"] --> Traefik["Traefik Gateway"]
-
-    Traefik -->|"/"| React["React Frontend"]
-    Traefik -->|"/events"| EventsProxy
-    Traefik -->|"/alerts"| DetectionProxy
-
-    subgraph Mesh["Istio Service Mesh"]
-        subgraph DetectionPod["Detection Pod"]
-            Detection["Detection Service"]
-            DetectionProxy["Envoy Proxy"]
-            Detection <--> DetectionProxy
-        end
-
-        subgraph EventsPod["Events Pod"]
-            Events["Events Service"]
-            EventsProxy["Envoy Proxy"]
-            EventsProxy <--> Events
-        end
-
-        DetectionProxy <-->|"mTLS"| EventsProxy
-    end
-
-    EventsProxy --> PostgreSQL[("PostgreSQL + PVC")]
-    Istiod["Istiod"] -.-> DetectionProxy
-    Istiod -.-> EventsProxy
+    Browser["User / Browser"] --> Gateway["Traefik Gateway"]
+    Gateway -->|"/"| Frontend["React / Nginx"]
+    Gateway -->|"/events"| Events["Events Service"]
+    Gateway -->|"/alerts"| Detection["Detection Service"]
 ```
 
-Traefik manages incoming HTTP requests, while Istio secures communication between the two backend microservices through Envoy sidecar proxies.
+Each route represents a separate request. Traefik forwards the request to its corresponding destination rather than broadcasting it to all services.
 
-## 🛠️ Tech Stack
+| Component | Responsibility |
+|---|---|
+| Frontend | Displays security events and alerts |
+| Events Service | Manages events and communicates with PostgreSQL |
+| Detection Service | Retrieves events and identifies failed login attempts |
+| Traefik | Routes incoming HTTP requests |
+| PostgreSQL | Provides persistent data storage |
+
+### Secure microservice communication
+
+Istio injects an Envoy sidecar proxy into each backend Pod.
+
+```mermaid
+flowchart LR
+    subgraph Detection["Detection Pod"]
+        D["Detection Service"]
+        DP["Envoy"]
+        D <--> DP
+    end
+
+    subgraph Events["Events Pod"]
+        EP["Envoy"]
+        E["Events Service"]
+        EP <--> E
+    end
+
+    DP <-->|"mTLS"| EP
+```
+
+When Detection Service receives an alert request, it retrieves security events from Events Service. The communication between their Envoy proxies is encrypted and mutually authenticated using mTLS.
+
+```mermaid
+sequenceDiagram
+    participant D as Detection
+    participant DP as Envoy Detection
+    participant EP as Envoy Events
+    participant E as Events
+
+    D->>DP: GET /events
+    DP->>EP: Encrypted request (mTLS)
+    EP->>E: GET /events
+    Note over E: Retrieve events from PostgreSQL
+    E-->>EP: Events (JSON)
+    EP-->>DP: Encrypted response (mTLS)
+    DP-->>D: Events (JSON)
+    Note over D: Detect failed login attempts
+```
+
+Istiod manages proxy configuration and certificates. It does not process application requests directly.
+
+Traefik remains responsible for incoming HTTP traffic, while Istio manages secure communication between the backend microservices.
+
+## Technology Stack
 
 | Category | Technologies |
 |---|---|
@@ -62,29 +98,45 @@ Traefik manages incoming HTTP requests, while Istio secures communication betwee
 | Security | mTLS, RBAC, NetworkPolicy, Secrets, SecurityContext |
 | Vulnerability Scanning | Docker Scout |
 
-## 🚀 Getting Started
+## Project Structure
+
+```text
+cyberwatch-cloud-native/
+├── events-service/       # Event management microservice
+├── detection-service/    # Alert detection microservice
+├── frontend/             # React application
+├── k8s/                  # Kubernetes manifests
+└── README.md
+```
+
+## Getting Started
 
 **Prerequisites:** Git, Docker Desktop, Minikube and Helm.
 
 The following instructions are intended for a fresh local Minikube cluster.
 
-### 1. Clone the repository and start Kubernetes
+### 1. Clone the repository
 
 ```powershell
 git clone https://github.com/sislem404/cyberwatch-cloud-native.git
 cd cyberwatch-cloud-native
+```
+
+### 2. Start Kubernetes
+
+```powershell
 minikube start --driver=docker
 ```
 
-### 2. Install Traefik
+### 3. Install Traefik
 
 ```powershell
 helm repo add traefik https://traefik.github.io/charts
 helm repo update
-helm install traefik traefik/traefik --namespace traefik --create-namespace --wait
+helm install traefik traefik/traefik --namespace traefik --create-namespace
 ```
 
-### 3. Install Istio
+### 4. Install Istio
 
 ```powershell
 helm repo add istio https://blob.istio.io/istio-release/charts
@@ -93,11 +145,9 @@ helm install istio-base istio/base --version 1.32.0 -n istio-system --set defaul
 helm install istiod istio/istiod --version 1.32.0 -n istio-system --wait
 ```
 
-Envoy proxies are automatically injected into the Events and Detection Pods through their Kubernetes Deployment configurations.
+Envoy proxies are automatically injected into the backend Pods through their Deployment configurations.
 
-Traefik remains the application's entry point.
-
-### 4. Configure PostgreSQL and deploy
+### 5. Configure PostgreSQL and deploy
 
 Replace `your-password` with a password for your local environment.
 
@@ -107,7 +157,7 @@ minikube kubectl -- apply -f k8s/
 minikube kubectl -- get pods
 ```
 
-Expected Pod readiness:
+Expected Pod readiness after startup:
 
 | Component | Ready |
 |---|---|
@@ -116,39 +166,58 @@ Expected Pod readiness:
 | Frontend | 1/1 |
 | PostgreSQL | 1/1 |
 
-### 5. Access the application
+The backend Pods contain both the Spring Boot application and its Envoy sidecar proxy.
+
+### 6. Access the application
 
 ```powershell
 minikube kubectl -- port-forward service/traefik 8088:80 -n traefik
 ```
 
-**Dashboard:** http://localhost:8088
+Open the dashboard at **http://localhost:8088**.
 
 Keep the port-forward terminal running while using the application.
 
-## 🔌 REST API
+## REST API
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/events` | List security events |
+| GET | `/events` | Retrieve security events |
 | POST | `/events` | Create a security event |
 | GET | `/alerts` | Retrieve detected alerts |
 
-## 🔐 Security
+Example event:
 
-CyberWatch implements multiple infrastructure security mechanisms:
+```json
+{
+  "type": "LOGIN_FAILED",
+  "severity": "HIGH"
+}
+```
 
-- **RBAC** — Read-only permissions for a dedicated auditor ServiceAccount.
-- **NetworkPolicy** — Restricts incoming database connections to the Events Service Pods.
-- **Secrets** — Stores database credentials outside the source code.
-- **SecurityContext** — Runs application containers with restricted privileges.
-- **ServiceAccounts** — Disables automatic Kubernetes API token mounting for application workloads.
-- **Istio and Envoy** — Manage secure communication between backend microservices.
-- **mTLS** — Encrypts and mutually authenticates inter-service communication using certificates.
+## Infrastructure Security
+
+CyberWatch implements several security mechanisms:
+
+| Security mechanism | Implementation |
+|---|---|
+| RBAC | Read-only Pod permissions for a dedicated auditor |
+| NetworkPolicy | Restricts incoming PostgreSQL connections to Events Service |
+| Kubernetes Secrets | Database password stored outside the source code |
+| SecurityContext | Non-root execution and restricted container privileges |
+| ServiceAccounts | Automatic API token mounting disabled for application workloads |
+| Istio | Service mesh for backend communication |
+| mTLS | Encryption and mutual authentication between Envoy proxies |
 
 ### mTLS Verification
 
-After creating a security event and accessing `/alerts`, verify the communication security policy:
+Generate traffic by requesting the alerts endpoint:
+
+```powershell
+Invoke-RestMethod http://localhost:8088/alerts
+```
+
+Inspect the destination proxy metrics:
 
 ```powershell
 minikube kubectl -- exec deployment/events-service -c istio-proxy -- pilot-agent request GET stats/prometheus | Select-String "istio_requests_total" | Select-String "mutual_tls"
@@ -163,13 +232,13 @@ response_code="200"
 connection_security_policy="mutual_tls"
 ```
 
-This confirms that a successful request between Detection Service and Events Service was protected by mTLS.
+This confirms that successful requests between Detection Service and Events Service were protected by mTLS.
 
-The current deployment uses automatic mTLS rather than strict enforcement. Both microservices share the same Kubernetes ServiceAccount identity.
+The current implementation uses automatic mTLS rather than strict enforcement. Both microservices share the same Kubernetes ServiceAccount identity.
 
 ### Docker Image Security
 
-The frontend image was analyzed using Docker Scout. System packages were upgraded to reduce known vulnerabilities.
+The frontend image was analyzed using Docker Scout. Available system package updates were applied before rebuilding and redeploying the image.
 
 | Severity | Before (v2) | After (v4) |
 |---|---:|---:|
@@ -179,17 +248,11 @@ The frontend image was analyzed using Docker Scout. System packages were upgrade
 | Low | 5 | 5 |
 | **Total** | **18** | **12** |
 
-**Results:** 33.3% reduction in detected vulnerabilities and elimination of the detected critical vulnerability.
+The updated image achieved a **33.3% reduction in detected vulnerabilities**, with no remaining critical vulnerabilities detected by the scan.
 
-## 📌 Project Status
+## Scope and Limitations
 
-- [x] Microservices deployed on Kubernetes
-- [x] Traefik API Gateway
-- [x] Persistent PostgreSQL storage
-- [x] Kubernetes security controls
-- [x] Docker image vulnerability analysis
-- [x] Istio Service Mesh
-- [x] Inter-service mTLS verification
+CyberWatch is a functional cloud-native prototype deployed locally on Minikube.
 
-The application is a local cloud-native prototype. External HTTPS, strict mTLS enforcement and application-level authentication remain potential improvements.
+External HTTPS, strict mTLS enforcement, application-level authentication and advanced detection rules remain potential improvements.
 

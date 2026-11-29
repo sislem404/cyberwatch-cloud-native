@@ -1,11 +1,9 @@
 # --- Étape 1 : compilation du .jar avec Gradle ---
-# Le jar est construit DANS Docker : pas besoin de lancer ./gradlew avant docker build.
 FROM eclipse-temurin:21-jdk AS build
 
 WORKDIR /app
 
 # Les fichiers Gradle d'abord : Docker garde cette couche en cache
-# tant que les dépendances ne changent pas.
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle ./gradle
 RUN chmod +x gradlew && ./gradlew dependencies --no-daemon > /dev/null

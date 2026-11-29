@@ -27,6 +27,8 @@ flowchart TD
     Gateway -->|"/"| Frontend["React / Nginx"]
     Gateway -->|"/events"| Events["Events Service"]
     Gateway -->|"/alerts"| Detection["Detection Service"]
+    Gateway -->|"/notifications"| Notification["Notification Service"]
+    Notification -->|"polls /alerts"| Detection
 ```
 
 Each route represents a separate request. Traefik forwards the request to its corresponding destination rather than broadcasting it to all services.
@@ -36,6 +38,7 @@ Each route represents a separate request. Traefik forwards the request to its co
 | Frontend | Displays security events and alerts |
 | Events Service | Manages events and communicates with PostgreSQL |
 | Detection Service | Retrieves events and identifies failed login attempts |
+| Notification Service | Polls detected alerts, stores one notification per alert and forwards it (logs or webhook) |
 | Traefik | Routes incoming HTTP requests |
 | PostgreSQL | Provides persistent data storage |
 
@@ -104,6 +107,7 @@ Traefik remains responsible for incoming HTTP traffic, while Istio manages secur
 cyberwatch-cloud-native/
 ├── events-service/       # Event management microservice
 ├── detection-service/    # Alert detection microservice
+├── notification-service/ # Alert notification microservice
 ├── frontend/             # React application
 ├── k8s/                  # Kubernetes manifests
 └── README.md
@@ -163,6 +167,7 @@ Expected Pod readiness after startup:
 |---|---|
 | Events Service | 2/2 |
 | Detection Service | 2/2 |
+| Notification Service | 2/2 |
 | Frontend | 1/1 |
 | PostgreSQL | 1/1 |
 
@@ -185,6 +190,7 @@ Keep the port-forward terminal running while using the application.
 | GET | `/events` | Retrieve security events |
 | POST | `/events` | Create a security event |
 | GET | `/alerts` | Retrieve detected alerts |
+| GET | `/notifications` | Retrieve sent notifications |
 
 Example event:
 

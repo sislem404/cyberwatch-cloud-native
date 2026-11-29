@@ -4,6 +4,8 @@ function App() {
   const [page, setPage] = useState('overview')
   const [events, setEvents] = useState([])
   const [alerts, setAlerts] = useState([])
+  const [notifications, setNotifications] = useState([])
+  const [notificationsOnline, setNotificationsOnline] = useState(true)
   const [type, setType] = useState('LOGIN_FAILED')
   const [severity, setSeverity] = useState('HIGH')
   const [error, setError] = useState('')
@@ -38,8 +40,31 @@ function App() {
     }
   }
 
+  // Notifications chargées séparément : si notification-service est indisponible,
+  // le reste du tableau de bord continue de fonctionner.
+  async function loadNotifications() {
+    try {
+      const response = await fetch('/notifications')
+
+      if (!response.ok) {
+        throw new Error()
+      }
+
+      setNotifications(await response.json())
+      setNotificationsOnline(true)
+    } catch {
+      setNotificationsOnline(false)
+    }
+  }
+
   useEffect(() => {
     loadData()
+    loadNotifications()
+
+    // notification-service crée ses notifications en arrière-plan (toutes les 10 s) :
+    // on rafraîchit la liste au même rythme.
+    const timer = setInterval(loadNotifications, 10000)
+    return () => clearInterval(timer)
   }, [])
 
   async function handleSubmit(e) {
@@ -59,6 +84,7 @@ function App() {
       }
 
       await loadData()
+      loadNotifications()
       setPage('events')
     } catch (err) {
       setError(err.message)
@@ -115,6 +141,16 @@ function App() {
             >
               Alertes
             </button>
+
+            <button
+              className={page === 'notifications' ? 'active' : ''}
+              onClick={() => setPage('notifications')}
+            >
+              Notifications
+              {notifications.length > 0 && (
+                <span className="nav-count">{notifications.length}</span>
+              )}
+            </button>
           </div>
 
           <button
@@ -168,6 +204,17 @@ function App() {
                 <div className="stat-footer">Événements HIGH</div>
               </div>
 
+              <div className="stat-card">
+                <div className="stat-top">
+                  <span>Notifications</span>
+                  <span className="stat-icon cyan">✉</span>
+                </div>
+                <div className="stat-value">{notifications.length}</div>
+                <div className="stat-footer">
+                  {notificationsOnline ? 'Notifications envoyées' : 'Service indisponible'}
+                </div>
+              </div>
+
             </div>
 
             <section className="dashboard-section">
@@ -199,6 +246,19 @@ function App() {
                     microservice de détection.
                   </p>
                   <span>Voir les alertes →</span>
+                </button>
+
+                <button
+                  className="action-card"
+                  onClick={() => setPage('notifications')}
+                >
+                  <div className="action-icon cyan">✉</div>
+                  <h3>Notifications</h3>
+                  <p>
+                    Historique des notifications envoyées par le
+                    microservice de notification.
+                  </p>
+                  <span>Voir les notifications →</span>
                 </button>
 
               </div>
@@ -272,6 +332,50 @@ function App() {
 
               {alerts.length === 0 && (
                 <div className="empty-state">Aucune alerte détectée.</div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* PAGE NOTIFICATIONS */}
+        {page === 'notifications' && (
+          <section className="content-page">
+            <div className="page-heading">
+              <div className="eyebrow">NOTIFICATION</div>
+              <h1>Notifications envoyées</h1>
+              <p>
+                {notifications.length} notification(s) · actualisation
+                automatique toutes les 10 secondes
+              </p>
+            </div>
+
+            {!notificationsOnline && (
+              <div className="error-banner">
+                Le microservice de notification est indisponible.
+              </div>
+            )}
+
+            <div className="alerts-list">
+              {notifications.map(notification => (
+                <div className="notification-card" key={notification.id}>
+                  <div className="notification-symbol">✉</div>
+
+                  <div>
+                    <strong>{notification.message}</strong>
+                    <p>
+                      Événement #{notification.eventId} ·{' '}
+                      {new Date(notification.createdAt).toLocaleString('fr-FR')}
+                    </p>
+                  </div>
+
+                  <span className={`notification-badge ${notification.delivered ? '' : 'pending'}`}>
+                    {notification.delivered ? 'ENVOYÉE' : 'EN ÉCHEC'}
+                  </span>
+                </div>
+              ))}
+
+              {notifications.length === 0 && (
+                <div className="empty-state">Aucune notification pour le moment.</div>
               )}
             </div>
           </section>

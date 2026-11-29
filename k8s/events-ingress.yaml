@@ -36,3 +36,12 @@ spec:
                 name: detection-service
                 port:
                   number: 8080
+
+          # Notification Service
+          - path: /notifications
+            pathType: Prefix
+            backend:
+              service:
+                name: notification-service
+                port:
+                  number: 8080

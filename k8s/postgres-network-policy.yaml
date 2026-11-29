@@ -17,6 +17,11 @@ spec:
             matchLabels:
               app: events-service
 
+        # notification-service stocke ses notifications dans PostgreSQL
+        - podSelector:
+            matchLabels:
+              app: notification-service
+
       ports:
         - protocol: TCP
           port: 5432

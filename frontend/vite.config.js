@@ -8,6 +8,7 @@ export default defineConfig({
     proxy: {
       '/events': 'http://localhost:8080',
       '/alerts': 'http://localhost:8084',
+      '/notifications': 'http://localhost:8085',
     },
   },
 })

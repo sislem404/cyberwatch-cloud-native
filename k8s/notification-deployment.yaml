@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: notification-service
+
+  template:
+    metadata:
+      labels:
+        app: notification-service
+        sidecar.istio.io/inject: "true"
+
+    spec:
+      serviceAccountName: notification-app
+      automountServiceAccountToken: false
+
+      containers:
+        - name: notification-service
+          # Remplacer par votre compte Docker Hub si vous publiez l'image ailleurs
+          image: sofianefianso226/cyberwatch-notification:v1
+
+          ports:
+            - containerPort: 8080
+
+          env:
+            - name: SERVER_PORT
+              value: "8080"
+
+            # Appel à detection-service via son Service Kubernetes (mTLS par Istio)
+            - name: DETECTION_SERVICE_URL
+              value: http://detection-service:8080
+
+            - name: NOTIFICATION_POLL_INTERVAL_MS
+              value: "10000"
+
+            # Même base PostgreSQL que events-service, table "notifications"
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://postgres:5432/cyberwatch
+
+            - name: SPRING_DATASOURCE_USERNAME
+              value: cyberwatch
+
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+
+            # Webhook optionnel (Discord...). Créer le secret pour l'activer :
+            # kubectl create secret generic notification-webhook --from-literal=url="https://discord.com/api/webhooks/..."
+            - name: NOTIFICATION_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: notification-webhook
+                  key: url
+                  optional: true
+
+          # Kubernetes redémarre le conteneur s'il ne répond plus (liveness)
+          # et ne lui envoie du trafic que lorsqu'il est prêt (readiness).
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 40
+            periodSeconds: 15
+
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+
+          # Limites de ressources : un service ne peut pas monopoliser le cluster
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault

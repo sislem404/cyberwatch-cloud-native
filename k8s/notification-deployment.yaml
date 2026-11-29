@@ -22,7 +22,7 @@ spec:
 
       containers:
         - name: notification-service
-          # Remplacer par votre compte Docker Hub si vous publiez l'image ailleurs
+          # Chaque utilisateur doit remplacer par son propre Docker Hub si vous publiez l'image ailleurs
           image: sofianefianso226/cyberwatch-notification:v1
 
           ports:

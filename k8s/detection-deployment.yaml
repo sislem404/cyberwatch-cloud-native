@@ -22,7 +22,7 @@ spec:
 
       containers:
         - name: detection-service
-          image: sofianefianso226/cyberwatch-detection:v1
+          image: sofianefianso226/cyberwatch-detection:v2
 
           ports:
             - containerPort: 8080

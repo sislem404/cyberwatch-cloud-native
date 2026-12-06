@@ -19,9 +19,9 @@ spec:
       serviceAccountName: cyberwatch-app
       automountServiceAccountToken: false
 
-      containers:
+        containers:
         - name: frontend
-          image: sofianefianso226/cyberwatch-frontend:v5
+           image: sofianefianso226/cyberwatch-frontend:v5
 
           ports:
             - containerPort: 8080

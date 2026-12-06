@@ -41,7 +41,7 @@ flowchart TD
 
 Each incoming HTTP route represents a separate request. Traefik forwards it to its corresponding destination rather than broadcasting it to all services.
 
-Kafka is an internal component and is not exposed through Traefik.
+Kafka is an internal component and is not exposed through Traefik (Kafka --> "Consume alert" Notification )
 
 | Component | Responsibility |
 |---|---|
